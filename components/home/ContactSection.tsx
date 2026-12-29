@@ -13,8 +13,8 @@ export function ContactSection() {
       <div className="grid gap-12 lg:grid-cols-2">
         <div>
           <p className="text-lg text-muted">
-            I&apos;m looking for a full-stack software engineering internship from March to August 2027. Email me
-            or send a message.
+            I&apos;m looking for a 6-month full-stack software engineering internship from 22 March 2027.
+            Email me or send a message.
           </p>
           <CopyEmail email={site.email} />
           {/* One even row (LinkedIn and GitHub first: they're what recruiters check). */}

@@ -190,7 +190,7 @@ export const journey: Milestone[] = [
     org: "Bachelor of Computer Science, AIU",
     logo: AIU_LOGO,
     dates: "2027 (expected)",
-    points: ["Available for an internship from March to August 2027."],
+    points: ["Available for a 6-month internship from 22 March 2027."],
     upcoming: true,
   },
 ];

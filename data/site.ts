@@ -6,7 +6,7 @@ export const site = {
   title: "Full-stack developer",
   pitch:
     "I build practical, well-structured software and like taking an idea from first concept to a working product.",
-  availability: "Available for internship: March to August 2027",
+  availability: "Available for a 6-month internship from 22 March 2027",
   location: "Alor Setar, Kedah, Malaysia",
   url: "https://eliasalsumairi.dev",
   email: "eliassumairi@gmail.com",
