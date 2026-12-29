@@ -5,8 +5,12 @@
  * content, which never moves.
  */
 
+import { pointer, pushFrom } from "./pointer";
+
 export type Landing = "vortex" | "globe" | "shockwave" | "ascend" | "signal";
-type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, p: number) => void;
+/** Where the backdrop's own sphere is on screen, for bursts that settle into it. */
+export type Rest = { x: number; y: number; r: number };
+type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, p: number, rest?: Rest) => void;
 
 /** Burst played by each home-page section drawn over the shared backdrop (projects has its own canvas). */
 export const SECTION_LANDINGS: Record<string, Landing> = {
@@ -18,7 +22,7 @@ export const SECTION_LANDINGS: Record<string, Landing> = {
 
 export const LANDING_MS: Record<Landing, number> = {
   vortex: 2200,
-  globe: 2600,
+  globe: 3200,
   shockwave: 2200,
   ascend: 2200,
   signal: 2600,
@@ -42,7 +46,8 @@ const rand = (i: number, k: number) => {
 const dot = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, a: number, bright = false) => {
   if (a <= 0.01) return;
   ctx.fillStyle = bright ? `rgba(170,255,214,${a})` : `rgba(110,226,106,${a})`;
-  ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  const k = pushFrom(x, y);
+  ctx.fillRect(x + (x - pointer.x) * k - size / 2, y + (y - pointer.y) * k - size / 2, size, size);
 };
 
 /** Dots spiral in from beyond the edges and tighten around the project ribbon. */
@@ -59,21 +64,45 @@ const vortex: Draw = (ctx, w, h, p) => {
   }
 };
 
-/** Scattered dots fly together into a large turning globe, then drift apart. */
-const globe: Draw = (ctx, w, h, p) => {
-  const n = w < 900 ? 280 : 640;
-  const R = Math.min(w, h) * 0.42;
-  const spread = 1 + (1 - easeOut(p / 0.5)) * 2.6 + clamp((p - 0.65) / 0.35) ** 2 * 0.7;
-  const fade = envelope(p, 0.15, 0.4);
-  const turn = p * 2.4;
+/** Scattered dots gather into a turning globe, link up, then glide into the small sphere at the edge. */
+const globe: Draw = (ctx, w, h, p, rest) => {
+  const n = w < 900 ? 280 : 560;
+  const gather = easeOut(p / 0.42);
+  const s = rest ? clamp((p - 0.62) / 0.38) : 0;
+  const settle = s * s * (3 - 2 * s);
+  const big = Math.min(w, h) * 0.42;
+  const R = big + ((rest?.r ?? big) - big) * settle;
+  const cx = w / 2 + ((rest?.x ?? 0) - w / 2) * settle;
+  const cy = h / 2 + ((rest?.y ?? 0) - h / 2) * settle;
+  const fade = envelope(p, 0.15, rest ? 0.18 : 0.35);
+  const xs = new Float32Array(n);
+  const ys = new Float32Array(n);
+  const nears = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const y = 1 - (2 * (i + 0.5)) / n;
     const ring = Math.sqrt(1 - y * y);
-    const a = i * 2.39996 + turn;
-    const near = (Math.sin(a) * ring + 1) / 2;
-    const s = R * (1 + (spread - 1) * (0.5 + rand(i, 1)));
-    dot(ctx, w / 2 + Math.cos(a) * ring * s, h / 2 + y * s, 1.4 + near * 1.8, fade * (0.15 + near * 0.65), near > 0.85);
+    const a = i * 2.39996 + p * 2.6;
+    const r = R * (1 + (1 - gather) * 2.6 * (0.5 + rand(i, 1)));
+    xs[i] = cx + Math.cos(a) * ring * r;
+    ys[i] = cy + y * r;
+    nears[i] = (Math.sin(a) * ring + 1) / 2;
   }
+  // Threads between neighbours on the near side, only while the globe is formed.
+  const threads = clamp((p - 0.3) / 0.15) * clamp((0.8 - p) / 0.18);
+  if (threads > 0) {
+    ctx.strokeStyle = `rgba(110,226,106,${0.2 * threads})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const step of [21, 34]) // the closest neighbours in this spiral layout
+      for (let i = 0; i + step < n; i++) {
+        if (nears[i] < 0.6 || nears[i + step] < 0.6) continue;
+        ctx.moveTo(xs[i], ys[i]);
+        ctx.lineTo(xs[i + step], ys[i + step]);
+      }
+    ctx.stroke();
+  }
+  for (let i = 0; i < n; i++)
+    dot(ctx, xs[i], ys[i], 1.4 + nears[i] * 1.8 * (1 - settle * 0.6), fade * (0.15 + nears[i] * 0.65), nears[i] > 0.85);
 };
 
 /** A ring-shaped wave rolls away across a floor of dots, lifting them as it passes. */

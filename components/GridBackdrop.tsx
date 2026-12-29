@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { drawLanding, LANDING_DELAY, LANDING_MS, SECTION_LANDINGS, type Landing } from "./landings";
+import { drawLanding, LANDING_DELAY, LANDING_MS, SECTION_LANDINGS, type Landing, type Rest } from "./landings";
+import { pointer, pushFrom, stepPointer, trackPointer } from "./pointer";
 
 /*
  * Site-wide backdrop after the hero, in the same glowing-dot style as the intro's <CodeField>:
@@ -9,6 +10,7 @@ import { drawLanding, LANDING_DELAY, LANDING_MS, SECTION_LANDINGS, type Landing 
  * - 3D dot shapes (sphere, cube, ring, helix, wave) anchored down the page at the right edge,
  *   each with its own motion, passing by as you move between sections;
  * - a short burst (see landings.ts) each time you land on a section.
+ * Dots part softly around the mouse (see pointer.ts).
  * Fixed behind everything; sections with their own black background (hero, projects) cover it.
  *
  * Cost control: shape points are built once; only shapes on screen are drawn (at most ~1k dots a
@@ -157,7 +159,10 @@ export function GridBackdrop() {
         const a = SHAPE_ALPHA * (0.25 + near * 0.75);
         ctx.fillStyle = near > 0.8 ? `rgba(170,255,214,${a})` : `rgba(110,226,106,${a})`;
         const size = 1 + near * 1.1;
-        ctx.fillRect(sx + x3 * R * p - size / 2, sy - y3 * R * p - size / 2, size, size);
+        const px = sx + x3 * R * p;
+        const py = sy - y3 * R * p;
+        const k = pushFrom(px, py);
+        ctx.fillRect(px + (px - pointer.x) * k - size / 2, py + (py - pointer.y) * k - size / 2, size, size);
       }
     };
 
@@ -207,7 +212,8 @@ export function GridBackdrop() {
         const q = project(p[0], p[1], p[2]);
         if (!q) continue;
         ctx.fillStyle = `rgba(110,226,106,${Math.min(DUST_ALPHA, 2 / q[2])})`;
-        ctx.fillRect(q[0], q[1], 1.3, 1.3);
+        const k = pushFrom(q[0], q[1]);
+        ctx.fillRect(q[0] + (q[0] - pointer.x) * k, q[1] + (q[1] - pointer.y) * k, 1.3, 1.3);
       }
 
       // Dot shapes at the right edge (both margins on very wide screens), drawn only on screen.
@@ -216,6 +222,7 @@ export function GridBackdrop() {
       const bothSides = margin > 260;
       const R = narrow ? 70 : Math.min(170, Math.max(110, w * 0.09));
       const stride = narrow ? 2 : 1; // half the dots on phones
+      let sphere: Rest | undefined; // the first sphere on screen: the About globe settles into it
       for (const a of anchors) {
         const sy = a.y - scroll * PARALLAX - (h * (1 - PARALLAX)) / 2;
         if (sy < -R * 1.5 || sy > h + R * 1.5) continue;
@@ -225,11 +232,12 @@ export function GridBackdrop() {
             : w - margin / 2
           : w - R * (narrow ? 0.35 : 0.6); // partly off the edge, so it never sits behind text
         drawShape(a.shape, sx, sy, R, t, scroll, stride);
+        if (a.shape === "sphere") sphere ??= { x: sx, y: sy, r: R };
       }
 
       if (landing) {
         const p = Math.max(0, time - landing.start) / LANDING_MS[landing.effect];
-        if (p < 1) drawLanding[landing.effect](ctx, w, h, p);
+        if (p < 1) drawLanding[landing.effect](ctx, w, h, p, sphere);
         else landing = null;
       }
     };
@@ -245,6 +253,7 @@ export function GridBackdrop() {
         p[1] += 0.003;
         if (p[1] > 6.5) p[1] = FLOOR_Y;
       }
+      stepPointer(time);
       draw(time);
       raf = requestAnimationFrame(loop);
     };
@@ -317,6 +326,7 @@ export function GridBackdrop() {
     const ro = new ResizeObserver(placeShapes);
     ro.observe(document.body);
 
+    const untrackPointer = reduce ? undefined : trackPointer();
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -326,6 +336,7 @@ export function GridBackdrop() {
       io.disconnect();
       coverIo.disconnect();
       landingIo.disconnect();
+      untrackPointer?.();
       window.clearTimeout(landingTimer);
       ro.disconnect();
       window.removeEventListener("resize", resize);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { drawLanding, LANDING_DELAY, LANDING_MS, type Landing } from "./landings";
+import { stepPointer } from "./pointer";
 
 /**
  * Plays a landing burst on its own canvas each time it scrolls into view. For sections with an
@@ -38,6 +39,7 @@ export function LandingCanvas({ effect, className = "" }: { effect: Landing; cla
         const p = Math.max(0, now - start) / LANDING_MS[effect];
         ctx.clearRect(0, 0, w, h);
         if (p >= 1) return;
+        stepPointer(now); // the backdrop, which normally does this, is paused while covered
         drawLanding[effect](ctx, w, h, p);
         raf = requestAnimationFrame(frame);
       };

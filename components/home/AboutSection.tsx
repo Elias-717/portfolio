@@ -46,7 +46,7 @@ export function AboutSection() {
           </div>
 
           {/* Headline facts as one ruled row. */}
-          <dl className="mt-10 grid max-w-3xl grid-cols-3 divide-x divide-line border-y border-line lg:mt-[clamp(1rem,4vh,2.5rem)]">
+          <dl className="mt-10 grid max-w-3xl grid-cols-2 divide-x divide-line border-y border-line lg:mt-[clamp(1rem,4vh,2.5rem)]">
             {proofStats.map((s, i) => (
               <div
                 key={s.label}

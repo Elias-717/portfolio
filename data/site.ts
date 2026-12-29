@@ -43,7 +43,6 @@ export const bio: string[] = [
  * the project data: keep them in sync if those change.
  */
 export const proofStats: { value: number; decimals?: number; suffix?: string; label: string }[] = [
-  { value: 2, suffix: "nd", label: "Place at MMC Upstart 2026, leading a team of four" },
   { value: 3.83, decimals: 2, label: "CGPA out of 4.00" },
   { value: 3, label: "Projects live on the web" },
 ];
