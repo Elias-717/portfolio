@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LandingCanvas } from "@/components/LandingCanvas";
 import type { TapeItem } from "./ProjectTape";
 
 /** Simple, static project cards: used on small screens and for reduced-motion visitors. */
 export function ProjectCards({ items, className = "" }: { items: TapeItem[]; className?: string }) {
   return (
-    <div className={`mx-auto max-w-[1600px] px-4 pb-20 pt-16 sm:px-6 lg:px-10 ${className}`}>
+    <div className={`relative isolate mx-auto max-w-[1600px] px-4 pb-20 pt-16 sm:px-6 lg:px-10 ${className}`}>
+      <LandingCanvas effect="vortex" className="inset-x-0 top-0 -z-10 h-svh w-full" />
       <h2 className="font-mono text-sm text-accent">
         <span aria-hidden className="text-accent/60">
           {"// "}

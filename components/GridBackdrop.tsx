@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { drawLanding, LANDING_DELAY, LANDING_MS, SECTION_LANDINGS, type Landing } from "./landings";
 
 /*
  * Site-wide backdrop after the hero, in the same glowing-dot style as the intro's <CodeField>:
  * - a faint perspective grid floor that glides toward you as you scroll, with drifting dust;
  * - 3D dot shapes (sphere, cube, ring, helix, wave) anchored down the page at the right edge,
- *   each with its own motion, passing by as you move between sections.
+ *   each with its own motion, passing by as you move between sections;
+ * - a short burst (see landings.ts) each time you land on a section.
  * Fixed behind everything; sections with their own black background (hero, projects) cover it.
  *
  * Cost control: shape points are built once; only shapes on screen are drawn (at most ~1k dots a
@@ -108,6 +110,9 @@ export function GridBackdrop() {
         anchors.push({ shape: ORDER[i % ORDER.length], y, left: i % 2 === 1 });
       }
     };
+
+    // The burst being played for the section just landed on, if any.
+    let landing: { effect: Landing; start: number } | null = null;
 
     let w = 0;
     let h = 0;
@@ -221,6 +226,12 @@ export function GridBackdrop() {
           : w - R * (narrow ? 0.35 : 0.6); // partly off the edge, so it never sits behind text
         drawShape(a.shape, sx, sy, R, t, scroll, stride);
       }
+
+      if (landing) {
+        const p = Math.max(0, time - landing.start) / LANDING_MS[landing.effect];
+        if (p < 1) drawLanding[landing.effect](ctx, w, h, p);
+        else landing = null;
+      }
     };
 
     // Animate only while the hero is off screen, no full-screen opaque frame (the pinned
@@ -283,6 +294,25 @@ export function GridBackdrop() {
       { threshold: [0, 0.98] },
     );
     document.querySelectorAll("[data-covers-backdrop]").forEach((el) => coverIo.observe(el));
+    // A section is "landed on" when it reaches the middle of the screen and stays there briefly.
+    let landingTimer = 0;
+    const landingIo = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          window.clearTimeout(landingTimer);
+          landingTimer = window.setTimeout(() => {
+            landing = { effect: SECTION_LANDINGS[e.target.id], start: performance.now() };
+          }, LANDING_DELAY);
+        }
+      },
+      { rootMargin: "-50% 0px -50% 0px" },
+    );
+    if (!reduce)
+      for (const id of Object.keys(SECTION_LANDINGS)) {
+        const el = document.getElementById(id);
+        if (el) landingIo.observe(el);
+      }
     // Section heights can change after images load; re-place shapes when the page resizes.
     const ro = new ResizeObserver(placeShapes);
     ro.observe(document.body);
@@ -295,6 +325,8 @@ export function GridBackdrop() {
       cancelAnimationFrame(raf);
       io.disconnect();
       coverIo.disconnect();
+      landingIo.disconnect();
+      window.clearTimeout(landingTimer);
       ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", onScroll);
